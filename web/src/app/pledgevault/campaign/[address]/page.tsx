@@ -1,6 +1,6 @@
 "use client";
 
-import { addressUrl, erc20Abi, TUSD8_ADDRESS, txUrl } from "@aevum-kit/aevum";
+import { addressUrl, erc20Abi, TUSD8_ADDRESS, txUrl, getLogsChunked } from "@aevum-kit/aevum";
 import { ConnectButton } from "@rainbow-me/rainbowkit";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
@@ -83,10 +83,25 @@ function CampaignView({ vault }: { vault: Address }) {
     queryFn: async (): Promise<Supporter[]> => {
       const client = getPublicClient(config, { chainId: v.chainId });
       if (!client) throw new Error("No RPC client available.");
-      const [contributed, refunded] = await Promise.all([
-        client.getLogs({ address: vault, event: getAbiItem({ abi: pledgeVaultAbi, name: "Contributed" }), fromBlock: "earliest", toBlock: "latest" }),
-        client.getLogs({ address: vault, event: getAbiItem({ abi: pledgeVaultAbi, name: "Refunded" }), fromBlock: "earliest", toBlock: "latest" }),
-      ]);
+
+const fromBlock = net.deployBlock ?? 5_235_351n;
+const toBlock = await client.getBlockNumber();
+
+const [contributed, refunded] = await Promise.all([
+  getLogsChunked(client, {
+    address: vault,
+    event: getAbiItem({ abi: pledgeVaultAbi, name: "Contributed" }),
+    fromBlock,
+    toBlock,
+  }),
+  getLogsChunked(client, {
+    address: vault,
+    event: getAbiItem({ abi: pledgeVaultAbi, name: "Refunded" }),
+    fromBlock,
+    toBlock,
+  }),
+]);
+
       const map = new Map<string, Supporter>();
       for (const log of contributed) {
         const who = log.args.contributor;
