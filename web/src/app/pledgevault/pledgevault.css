@@ -1,0 +1,145 @@
+/* PledgeVault styles. All classes are prefixed pv- so they never touch the starter kit's CSS.
+   Colours come from the theme variables in globals.css. */
+
+.pv-root {
+  --pv-violet: #8b7bff;
+  --pv-violet-soft: #1a1830;
+  --pv-radius: 16px;
+}
+
+/* ---------- hero ---------- */
+.pv-hero {
+  display: grid;
+  gap: 28px;
+  padding: 44px 36px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background:
+    radial-gradient(900px 300px at 85% -20%, rgba(2, 87, 255, 0.18), transparent 70%),
+    var(--surface);
+}
+.pv-hero h1 { max-width: 18ch; }
+.pv-hero .lede { max-width: 56ch; }
+.pv-hero-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.pv-hero-points { display: flex; flex-wrap: wrap; gap: 10px 22px; color: var(--text-muted); font-size: 14px; }
+.pv-hero-points span::before { content: "•"; color: var(--pv-violet); margin-right: 8px; }
+
+/* ---------- section heads ---------- */
+.pv-section-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; }
+.pv-section-head h2 { font-size: 22px; font-weight: 600; }
+.pv-muted { color: var(--text-muted); }
+.pv-fine { color: var(--text-faint); font-size: 13px; }
+
+/* ---------- campaign cards ---------- */
+.pv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; }
+
+.pv-card {
+  display: flex; flex-direction: column; min-width: 0; overflow: hidden;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--pv-radius);
+  color: var(--text); text-decoration: none;
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+a.pv-card:hover { border-color: var(--line-strong); transform: translateY(-2px); color: var(--text); }
+.pv-card-cover {
+  height: 150px; background-size: cover; background-position: center;
+  background-image: linear-gradient(135deg, #14234a 0%, var(--pv-violet-soft) 60%, #101319 100%);
+  border-bottom: 1px solid var(--line);
+}
+.pv-card-body { display: flex; flex-direction: column; gap: 14px; padding: 18px 20px 20px; flex: 1; }
+.pv-card-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.pv-category { font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--pv-violet); }
+.pv-card h3 { font-size: 19px; font-weight: 600; line-height: 1.25; }
+.pv-card p.pv-desc {
+  color: var(--text-muted); font-size: 14px;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.pv-creator { font-size: 13px; color: var(--text-faint); }
+.pv-creator .mono { color: var(--text-muted); }
+
+/* ---------- progress ---------- */
+.pv-progress { display: flex; flex-direction: column; gap: 8px; }
+.pv-track { height: 8px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+.pv-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--accent), var(--pv-violet)); transition: width 0.4s ease; }
+.pv-fill.pv-done { background: var(--good); }
+.pv-fill.pv-failed { background: var(--text-faint); }
+.pv-progress-row { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; }
+.pv-progress-row strong { font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.pv-meta { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--text-muted); }
+
+/* ---------- status badge ---------- */
+.pv-badge {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px;
+  font-size: 12px; font-weight: 600; border: 1px solid var(--line-strong); color: var(--text-2); white-space: nowrap;
+}
+.pv-badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.pv-badge.active { color: var(--accent-text); background: var(--accent-soft); border-color: var(--line-info); }
+.pv-badge.funded, .pv-badge.successful { color: var(--good); background: var(--good-bg); border-color: var(--good-line); }
+.pv-badge.failed { color: var(--bad); background: var(--bad-bg); border-color: var(--bad-line); }
+.pv-badge.withdrawn { color: var(--text-muted); background: var(--surface-2); }
+
+/* ---------- empty / not configured ---------- */
+.pv-empty {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 12px;
+  padding: 36px 32px; border: 1px dashed var(--line-strong); border-radius: var(--pv-radius); background: var(--surface);
+}
+.pv-empty h2, .pv-empty h3 { font-size: 20px; font-weight: 600; }
+.pv-empty p { color: var(--text-muted); max-width: 60ch; }
+.pv-empty pre {
+  margin: 4px 0 0; padding: 12px 14px; max-width: 100%; overflow-x: auto;
+  background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius-sm);
+  font-family: var(--font-mono); font-size: 13px; color: var(--text-2);
+}
+
+/* ---------- campaign detail layout ---------- */
+.pv-detail { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+@media (max-width: 900px) { .pv-detail { grid-template-columns: minmax(0, 1fr); } }
+.pv-detail-cover { height: 240px; border-radius: var(--pv-radius); border: 1px solid var(--line); background-size: cover; background-position: center;
+  background-image: linear-gradient(135deg, #14234a 0%, var(--pv-violet-soft) 60%, #101319 100%); }
+.pv-title-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.pv-big-number { font-family: var(--font-display); font-size: clamp(28px, 5vw, 38px); font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.pv-big-number small { font-size: 0.45em; font-weight: 500; color: var(--text-muted); margin-left: 6px; }
+.pv-stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 16px; }
+.pv-stat { display: flex; flex-direction: column; gap: 4px; }
+.pv-stat dt, .pv-stat .pv-stat-label { font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-faint); }
+.pv-stat dd, .pv-stat .pv-stat-value { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+
+/* ---------- forms ---------- */
+.pv-form { display: flex; flex-direction: column; gap: 20px; }
+.pv-field { display: flex; flex-direction: column; gap: 6px; }
+.pv-label { font-size: 14px; font-weight: 600; }
+.pv-hint { font-size: 13px; color: var(--text-faint); }
+.pv-input, .pv-textarea, .pv-select {
+  font: inherit; font-size: 15px; color: var(--text); width: 100%;
+  background: var(--bg); border: 1px solid var(--line-strong); border-radius: var(--radius-sm);
+  padding: 11px 12px; min-height: 46px;
+}
+.pv-textarea { min-height: 110px; resize: vertical; line-height: 1.5; }
+.pv-input:focus, .pv-textarea:focus, .pv-select:focus { outline: 2px solid var(--focus); outline-offset: 1px; border-color: transparent; }
+.pv-input[aria-invalid="true"], .pv-textarea[aria-invalid="true"] { border-color: var(--bad); }
+.pv-input-wrap { position: relative; }
+.pv-input-wrap .pv-input { padding-right: 64px; font-variant-numeric: tabular-nums; }
+.pv-suffix { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--text-muted); font-size: 14px; pointer-events: none; }
+.pv-field-error { font-size: 13px; color: var(--bad); }
+.pv-form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 20px; }
+
+/* ---------- notices ---------- */
+.pv-notice { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border-radius: var(--radius-sm); border: 1px solid var(--line-strong); background: var(--surface-2); font-size: 14px; overflow-wrap: anywhere; }
+.pv-notice strong { font-weight: 600; }
+.pv-notice.info { background: var(--surface-info); border-color: var(--line-info); color: var(--accent-text); }
+.pv-notice.good { background: var(--good-bg); border-color: var(--good-line); color: var(--good); }
+.pv-notice.warn { background: var(--warn-bg); border-color: var(--warn-line); color: #ffd2b0; }
+.pv-notice.bad { background: var(--bad-bg); border-color: var(--bad-line); color: #ffb3b3; }
+.pv-notice a { color: inherit; text-decoration: underline; }
+.pv-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+
+/* ---------- dashboard rows ---------- */
+.pv-list { display: flex; flex-direction: column; gap: 16px; }
+.pv-row-card { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto; gap: 20px; align-items: center; }
+@media (max-width: 760px) { .pv-row-card { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---------- small screens ---------- */
+@media (max-width: 640px) {
+  .pv-hero { padding: 28px 20px; }
+  .pv-grid { grid-template-columns: minmax(0, 1fr); }
+}
