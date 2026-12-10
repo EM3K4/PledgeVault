@@ -162,8 +162,8 @@ You will need:
 ### 1. Clone the repository
 
 ```bash
-git clone --recursive https://github.com/EM3K4/aevum-starter-kit.git
-cd aevum-starter-kit
+git clone https://github.com/EM3K4/PledgeVault.git
+cd PledgeVault
 ```
 
 ### 2. Install dependencies
