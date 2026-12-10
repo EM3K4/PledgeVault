@@ -1,6 +1,6 @@
 # PledgeVault
 
-**Milestone-based crowdfunding on QDay Aevum Testnet.**
+**Goal-based stablecoin crowdfunding on QDay Aevum Testnet.**
 
 PledgeVault is a decentralized crowdfunding application that allows creators to raise funds for projects through transparent, goal-based campaigns. Supporters contribute test stablecoins, and funds remain held in the campaign smart contract until the campaign reaches its funding goal and its deadline has passed.
 
