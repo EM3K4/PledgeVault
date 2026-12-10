@@ -112,6 +112,17 @@ The following activity has been verified:
 
 **Relevant contribution block:** `5306882`
 
+**Verified transaction hashes:**
+
+| Transaction | Status | Block | Transaction Hash |
+|---|---|---:|---|
+| Campaign deployment | Successful | 5235351 | `0x7ef419032788dc44dcad3597354dc7e26373a1104264408a0f9292f645cee2a5` |
+| tUSD8 contribution (1 tUSD8) | Successful | 5306882 | `0x0956b88f57bddc18c712821da60f111770985994fc850c7666a0521b682484b0` |
+
+**Explorer:** [QDay Aevum Testnet Explorer](https://explorer-test.qday.info)
+
+Search either transaction hash above in the explorer to independently verify its on-chain details.
+
 These details can be independently checked using the [Aevum Testnet Explorer](https://explorer-test.qday.info).
 
 *Note: Live testnet verification has covered deployment and contribution. Claim and refund flows have not yet been independently verified on the live testnet.*
