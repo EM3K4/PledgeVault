@@ -12,6 +12,12 @@ PledgeVault is built on **QDay Aevum Testnet**, using Solidity smart contracts a
 
 ---
 
+## Live Demo
+
+**Try PledgeVault:** https://pledgevault-web.vercel.app/pledgevault
+
+The application is deployed on Vercel and connected to the QDay Aevum Testnet.
+
 ## The Problem
 
 Traditional crowdfunding platforms often require users to rely on centralized intermediaries to manage contributions and distribute funds.
