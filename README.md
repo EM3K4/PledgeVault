@@ -60,14 +60,15 @@ Campaign contributions are held by the campaign smart contract rather than being
 |---|---|
 | Smart contracts | Solidity |
 | Contract development | Foundry |
-| Frontend | Next.js |
+| Frontend framework | Next.js |
+| UI library | React |
 | Application language | TypeScript |
 | Styling | CSS |
-| Blockchain integration | Ethers.js / Aevum helpers |
+| Blockchain interaction | viem |
+| Wallet connectivity | wagmi, RainbowKit |
+| Data fetching | TanStack React Query |
 | Network | QDay Aevum Testnet |
 | Payment asset | tUSD8 |
-| Wallet connectivity | Web3 wallet integration |
-
 ## Network Information
 
 PledgeVault is deployed and tested on QDay Aevum Testnet.
