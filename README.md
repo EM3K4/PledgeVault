@@ -193,7 +193,7 @@ Do not commit private keys, wallet secrets or other sensitive environment variab
 ### 4. Start the application
 
 ```bash
-pnpm dev
+pnpm --filter web dev
 ```
 
 The application should be available at:
