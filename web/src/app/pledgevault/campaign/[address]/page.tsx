@@ -5,11 +5,12 @@ import { ConnectButton } from "@rainbow-me/rainbowkit";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { getAbiItem, isAddress, type Address, type Hash } from "viem";
 import { useConfig } from "wagmi";
 import { getPublicClient, readContract, simulateContract, waitForTransactionReceipt, writeContract } from "wagmi/actions";
-import { coverStyle, ProgressBar, StatusBadge, useCampaignMeta } from "@/components/pledgevault/parts";
+import { CountAmount } from "@/components/pledgevault/motion";
+import { Cover, ProgressBar, StatusBadge, useCampaignMeta } from "@/components/pledgevault/parts";
 import { useVault, type CampaignStatus } from "@/components/pledgevault/useVault";
 import { useNetwork } from "@/lib/network";
 import { pledgeVaultAbi } from "@/lib/pledgevault/abi";
@@ -39,11 +40,11 @@ export default function CampaignPage() {
   const raw = params?.address;
   if (!raw || !isAddress(raw)) {
     return (
-      <main className="shell">
+      <main className="pv-page pv-wrap">
         <div className="pv-empty" role="alert">
           <h2>That campaign address isn&apos;t valid</h2>
           <p>Campaign addresses start with 0x and are 42 characters long.</p>
-          <Link className="btn secondary" href="/pledgevault">
+          <Link className="pv-button ghost" href="/pledgevault">
             Back to Explore
           </Link>
         </div>
@@ -125,8 +126,12 @@ const [contributed, refunded] = await Promise.all([
   /* ------------------------------ loading / missing ------------------------------ */
   if (v.isLoading || (!v.loaded && !v.notFound)) {
     return (
-      <main className="shell">
+      <main className="pv-page pv-wrap" aria-busy="true">
         <p className="pv-muted" role="status">Loading campaign…</p>
+        <div className="pv-detail">
+          <div className="pv-skel pv-area-cover" />
+          <div className="pv-skel pv-area-side" />
+        </div>
       </main>
     );
   }
@@ -134,14 +139,14 @@ const [contributed, refunded] = await Promise.all([
   const { target, deadline, totalRaised, creator, token } = v;
   if (v.notFound || target === undefined || deadline === undefined || totalRaised === undefined || !creator) {
     return (
-      <main className="shell">
+      <main className="pv-page pv-wrap">
         <div className="pv-empty" role="alert">
           <h2>Couldn&apos;t read this campaign</h2>
           <p>
             No PledgeVault answered at <span className="mono">{shortAddress(vault)}</span> on {net.chain.name}. Check the address and that the app is on the same network the
             campaign was deployed to.
           </p>
-          <Link className="btn secondary" href="/pledgevault">
+          <Link className="pv-button ghost" href="/pledgevault">
             Back to Explore
           </Link>
         </div>
@@ -268,139 +273,54 @@ const [contributed, refunded] = await Promise.all([
   })();
 
   /* ------------------------------ render ------------------------------ */
+  const timeline = [
+    {
+      title: "Pledging",
+      text: `Supporters contribute ${symbol} until ${formatDeadline(deadline)}.`,
+      state: v.ended ? "done" : "now",
+    },
+    {
+      title: "Deadline",
+      text: `The contract compares the amount pledged with the ${formatToken(target, decimals)} ${symbol} target.`,
+      state: v.ended ? "done" : "next",
+    },
+    status === "failed"
+      ? { title: "Refunds open", text: "Each supporter can take back their own pledge. It is not automatic.", state: "now" }
+      : status === "successful" || status === "withdrawn"
+        ? { title: status === "withdrawn" ? "Funds claimed" : "Claim open", text: "The target was met, so the funds go to the creator.", state: status === "withdrawn" ? "done" : "now" }
+        : { title: "Claim or refund", text: "Target met: the creator can claim. Target missed: supporters can refund.", state: "next" },
+  ];
+
   return (
-    <main className="shell">
-      <p>
-        <Link href="/pledgevault">← All campaigns</Link>
-      </p>
+    <main className="pv-page pv-wrap">
+      <Link href="/pledgevault#campaigns" className="pv-link">
+        ← All campaigns
+      </Link>
+
+      <header className="pv-detail-head">
+        <div className="pv-title-row">
+          <span className="pv-category">{meta.category}</span>
+          <StatusBadge status={status} />
+        </div>
+        <h1>{meta.title}</h1>
+        <p className="pv-creator">
+          Created by{" "}
+          {explorer ? (
+            <a className="mono" href={addressUrl(creator)} target="_blank" rel="noreferrer">
+              {shortAddress(creator)}
+            </a>
+          ) : (
+            <span className="mono">{shortAddress(creator)}</span>
+          )}
+          {v.isCreator ? " (you)" : ""}
+        </p>
+      </header>
 
       <div className="pv-detail">
-        {/* ------------------------- left: information ------------------------- */}
-        <div className="stack">
-          <div className="pv-detail-cover" style={coverStyle(meta.image)} />
+        <Cover vault={vault} image={meta.image} className="pv-detail-cover pv-area-cover" />
 
-          <section className="card stack">
-            <div className="pv-title-row">
-              <span className="pv-category">{meta.category}</span>
-              <StatusBadge status={status} />
-            </div>
-            <h1 style={{ fontSize: "clamp(26px, 4vw, 36px)" }}>{meta.title}</h1>
-            <p className="pv-muted" style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
-              {meta.description}
-            </p>
-
-            <div className="pv-big-number">
-              {formatToken(totalRaised, decimals)}
-              <small>
-                {symbol} raised of {formatToken(target, decimals)}
-              </small>
-            </div>
-            <ProgressBar raised={totalRaised} target={target} decimals={decimals} symbol={symbol} status={status} />
-
-            {status && <p className="pv-fine">{STATUS_TEXT[status]}</p>}
-
-            <div className="pv-stat-grid">
-              <div className="pv-stat">
-                <span className="pv-stat-label">Deadline</span>
-                <span className="pv-stat-value">{formatDeadline(deadline)}</span>
-              </div>
-              <div className="pv-stat">
-                <span className="pv-stat-label">Time left</span>
-                <span className="pv-stat-value">{timeLeft(deadline)}</span>
-              </div>
-              <div className="pv-stat">
-                <span className="pv-stat-label">Creator</span>
-                <span className="pv-stat-value mono">
-                  {explorer ? (
-                    <a href={addressUrl(creator)} target="_blank" rel="noreferrer">
-                      {shortAddress(creator)}
-                    </a>
-                  ) : (
-                    shortAddress(creator)
-                  )}
-                  {v.isCreator ? " (you)" : ""}
-                </span>
-              </div>
-              {v.isConnected && (
-                <div className="pv-stat">
-                  <span className="pv-stat-label">Your contribution</span>
-                  <span className="pv-stat-value">
-                    {formatToken(v.myContribution, decimals)} {symbol}
-                  </span>
-                </div>
-              )}
-            </div>
-
-            <dl className="kv" style={{ fontSize: 13 }}>
-              <dt>Contract</dt>
-              <dd>
-                {explorer ? (
-                  <a href={addressUrl(vault)} target="_blank" rel="noreferrer">
-                    {vault}
-                  </a>
-                ) : (
-                  vault
-                )}
-              </dd>
-              <dt>Token</dt>
-              <dd>{token ?? "—"}</dd>
-              <dt>Network</dt>
-              <dd>
-                {net.chain.name} ({net.chain.id})
-              </dd>
-            </dl>
-          </section>
-
-          <section className="card stack" aria-label="Supporters">
-            <div className="pv-section-head">
-              <h2>Supporters</h2>
-              {supporters.data && <span className="pv-muted">{supporters.data.length} total</span>}
-            </div>
-            {supporters.isLoading && <p className="pv-muted">Loading supporters…</p>}
-            {supporters.isError && (
-              <div className="pv-notice warn" role="status">
-                <strong>Supporter list unavailable</strong>
-                <span>
-                  The network didn&apos;t return the event history. Your own contribution above is read straight from the contract and is always accurate.
-                </span>
-              </div>
-            )}
-            {supporters.data && supporters.data.length === 0 && <p className="pv-muted">No contributions yet. Be the first to back this campaign.</p>}
-            {supporters.data && supporters.data.length > 0 && (
-              <div>
-                {supporters.data.slice(0, 20).map((s, i) => {
-                  const me = v.account && s.address.toLowerCase() === v.account.toLowerCase();
-                  return (
-                    <div
-                      key={s.address}
-                      style={{ display: "flex", justifyContent: "space-between", gap: 12, padding: "10px 0", borderTop: i === 0 ? "none" : "1px solid var(--line)", fontSize: 14 }}
-                    >
-                      <span className="mono">
-                        {explorer ? (
-                          <a href={addressUrl(s.address)} target="_blank" rel="noreferrer">
-                            {shortAddress(s.address)}
-                          </a>
-                        ) : (
-                          shortAddress(s.address)
-                        )}
-                        {me ? " (you)" : ""}
-                      </span>
-                      <span className="num">
-                        {formatToken(s.pledged, decimals)} {symbol}
-                        {s.refunded ? <span className="pv-muted"> · refunded</span> : null}
-                      </span>
-                    </div>
-                  );
-                })}
-                {supporters.data.length > 20 && <p className="pv-fine">Showing the 20 largest supporters.</p>}
-              </div>
-            )}
-            <p className="pv-fine">Built from the contract&apos;s Contributed and Refunded events. The contract itself only stores each address&apos;s balance.</p>
-          </section>
-        </div>
-
-        {/* ------------------------- right: actions ------------------------- */}
-        <div className="stack">
+        {/* ------------------------- funding and actions ------------------------- */}
+        <div className="pv-side pv-area-side">
           {notListed && (
             <div className="pv-notice warn" role="status">
               <strong>Not a configured campaign</strong>
@@ -414,9 +334,35 @@ const [contributed, refunded] = await Promise.all([
             </div>
           )}
 
-          {/* ---- contribute ---- */}
-          <section className="card stack" aria-label="Contribute">
-            <h2>Contribute</h2>
+          <section className="pv-panel pv-funding" aria-label="Funding">
+            <div className="pv-big-number">
+              <CountAmount amount={totalRaised} decimals={decimals} /> <small>{symbol} pledged</small>
+            </div>
+            <ProgressBar raised={totalRaised} target={target} decimals={decimals} symbol={symbol} status={status} />
+            <dl className="pv-stat-grid">
+              <div className="pv-stat">
+                <dt>Deadline</dt>
+                <dd>{formatDeadline(deadline)}</dd>
+              </div>
+              <div className="pv-stat">
+                <dt>Time left</dt>
+                <dd>{timeLeft(deadline)}</dd>
+              </div>
+              {v.isConnected && (
+                <div className="pv-stat">
+                  <dt>Your contribution</dt>
+                  <dd>
+                    {formatToken(v.myContribution, decimals)} {symbol}
+                  </dd>
+                </div>
+              )}
+            </dl>
+            {status && <p className="pv-fine">{STATUS_TEXT[status]}</p>}
+          </section>
+
+          <section className="pv-panel pv-dark" id="contribute" aria-label="Contribute">
+            <h2>Back this campaign</h2>
+            <WalletStatus connected={v.isConnected} onChain={v.onChain} account={v.account} />
 
             {!contributionsOpen ? (
               <div className="pv-notice">
@@ -448,7 +394,7 @@ const [contributed, refunded] = await Promise.all([
                   {typed && amountError && <span className="pv-field-error">{amountError}</span>}
                   <div className="pv-actions">
                     {QUICK_AMOUNTS.map((q) => (
-                      <button key={q} type="button" className="btn ghost small" disabled={cBusy} onClick={() => setAmountInput(q)}>
+                      <button key={q} type="button" className="pv-pill" disabled={cBusy} onClick={() => setAmountInput(q)}>
                         {q}
                       </button>
                     ))}
@@ -495,13 +441,15 @@ const [contributed, refunded] = await Promise.all([
                 )}
 
                 {!v.isConnected ? (
-                  <ConnectButton />
+                  <div className="pv-connect">
+                    <ConnectButton label="Connect wallet to contribute" />
+                  </div>
                 ) : (
-                  <button type="button" className="btn big block" disabled={!v.onChain || cBusy || amount === undefined || wrongToken} onClick={() => void onContribute()}>
+                  <button type="button" className="pv-button block" disabled={!v.onChain || cBusy || amount === undefined || wrongToken} onClick={() => void onContribute()}>
                     {contributeLabel}
                   </button>
                 )}
-                <p className="fine">
+                <p className="pv-fine">
                   Contributions are held by the contract. If the target isn&apos;t reached by the deadline you can refund them. Approvals are for the exact amount, never unlimited.
                 </p>
               </>
@@ -521,12 +469,14 @@ const [contributed, refunded] = await Promise.all([
 
           {/* ---- refunds ---- */}
           {status === "failed" && (
-            <section className="card stack" aria-label="Refund">
+            <section className="pv-panel" aria-label="Refund">
               <h2>Refund</h2>
               {!v.isConnected ? (
                 <>
                   <p className="pv-muted">This campaign missed its target. Connect the wallet you contributed with to see your refund.</p>
-                  <ConnectButton />
+                  <div className="pv-connect">
+                    <ConnectButton />
+                  </div>
                 </>
               ) : v.myContribution === 0n && rPhase !== "done" ? (
                 <div className="pv-notice">
@@ -566,7 +516,7 @@ const [contributed, refunded] = await Promise.all([
                     </div>
                   )}
                   {rPhase !== "done" && (
-                    <button type="button" className="btn big block" disabled={!v.onChain || rBusy || v.myContribution === 0n} onClick={() => void onRefund()}>
+                    <button type="button" className="pv-button block" disabled={!v.onChain || rBusy || v.myContribution === 0n} onClick={() => void onRefund()}>
                       {!v.onChain ? "Switch network to refund" : rBusy ? "Working…" : `Refund ${formatToken(v.myContribution, decimals)} ${symbol}`}
                     </button>
                   )}
@@ -592,7 +542,166 @@ const [contributed, refunded] = await Promise.all([
             </div>
           )}
         </div>
+
+        {/* ------------------------- information ------------------------- */}
+        <div className="pv-info pv-area-info">
+          <section>
+            <h2>
+              About this <em>campaign</em>
+            </h2>
+            <p className="pv-story">{meta.description}</p>
+          </section>
+
+          <section>
+            <h2>
+              What happens to <em>pledges</em>
+            </h2>
+            <ol className="pv-timeline">
+              {timeline.map((t) => (
+                <li key={t.title} className={t.state} aria-current={t.state === "now" ? "step" : undefined}>
+                  <strong>{t.title}</strong>
+                  <span>{t.text}</span>
+                </li>
+              ))}
+            </ol>
+            <div className="pv-either">
+              <div className="met">
+                <strong>If the goal is met</strong>
+                <span>The creator can claim all pledges after the deadline. There are no refunds.</span>
+              </div>
+              <div className="missed">
+                <strong>If the goal is missed</strong>
+                <span>The creator gets nothing. You send a refund transaction to take back your pledge.</span>
+              </div>
+            </div>
+          </section>
+
+          <section aria-label="Supporters">
+            <div className="pv-section-heading">
+              <h2>Supporters</h2>
+              {supporters.data && <span className="pv-chip">{supporters.data.length} total</span>}
+            </div>
+            {supporters.isLoading && (
+              <p className="pv-muted" role="status">
+                Loading supporters…
+              </p>
+            )}
+            {supporters.isError && (
+              <div className="pv-notice warn" role="status">
+                <strong>Supporter list unavailable</strong>
+                <span>The network didn&apos;t return the event history. Your own contribution is read straight from the contract and is always accurate.</span>
+                <button type="button" className="pv-pill" onClick={() => void supporters.refetch()}>
+                  Try again
+                </button>
+              </div>
+            )}
+            {supporters.data && supporters.data.length === 0 && <p className="pv-muted">No contributions yet. Be the first to back this campaign.</p>}
+            {supporters.data && supporters.data.length > 0 && (
+              <ul className="pv-supporters">
+                {supporters.data.slice(0, 20).map((s) => {
+                  const me = v.account && s.address.toLowerCase() === v.account.toLowerCase();
+                  return (
+                    <li key={s.address}>
+                      <span className="mono">
+                        {explorer ? (
+                          <a href={addressUrl(s.address)} target="_blank" rel="noreferrer">
+                            {shortAddress(s.address)}
+                          </a>
+                        ) : (
+                          shortAddress(s.address)
+                        )}
+                        {me ? " (you)" : ""}
+                      </span>
+                      <span className="num">
+                        <strong>
+                          {formatToken(s.pledged, decimals)} {symbol}
+                        </strong>
+                        {s.refunded ? <span className="pv-muted"> · refunded</span> : null}
+                      </span>
+                      {/* Share of all pledges, from the same event data and the contract total. */}
+                      <i className="pv-share" aria-hidden="true">
+                        <i style={{ width: `${totalRaised > 0n ? Math.min(100, Number((s.pledged * 100n) / totalRaised)) : 0}%` }} />
+                      </i>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            {supporters.data && supporters.data.length > 20 && <p className="pv-fine">Showing the 20 largest supporters.</p>}
+            <p className="pv-fine">Built from the contract&apos;s Contributed and Refunded events.</p>
+          </section>
+
+          <details className="pv-q" open>
+            <summary>Contract and token</summary>
+            <dl className="pv-kv">
+              <dt>Campaign contract</dt>
+              <dd>
+                {explorer ? (
+                  <a href={addressUrl(vault)} target="_blank" rel="noreferrer">
+                    {vault}
+                  </a>
+                ) : (
+                  vault
+                )}
+              </dd>
+              <dt>Token ({symbol})</dt>
+              <dd>{token ?? "—"}</dd>
+              <dt>Network</dt>
+              <dd>
+                {net.chain.name} ({net.chain.id})
+              </dd>
+            </dl>
+          </details>
+        </div>
       </div>
+
+      {contributionsOpen && <PledgeBar />}
     </main>
+  );
+}
+
+/** Wallet and network state, shown right where the money is entered. */
+function WalletStatus({ connected, onChain, account }: { connected: boolean; onChain: boolean; account?: Address }) {
+  const { net, select } = useNetwork();
+  return (
+    <div className="pv-wallet" role="status">
+      <i className={`pv-dot ${onChain ? "good" : connected ? "bad" : ""}`} />
+      <span>
+        {!connected ? (
+          <>Wallet not connected · {net.chain.name}</>
+        ) : onChain ? (
+          <>
+            {account ? shortAddress(account) : "Connected"} on {net.chain.name}
+          </>
+        ) : (
+          <>Your wallet is on another network</>
+        )}
+      </span>
+      {connected && !onChain && (
+        <button type="button" className="pv-pill" onClick={() => select(net.key)}>
+          Switch
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** Phone-only shortcut to the contribution form, hidden while the form is on screen. */
+function PledgeBar() {
+  const [hidden, setHidden] = useState(true);
+  useEffect(() => {
+    const form = document.getElementById("contribute");
+    if (!form || !("IntersectionObserver" in window)) return;
+    const io = new IntersectionObserver((entries) => setHidden(Boolean(entries[0]?.isIntersecting)));
+    io.observe(form);
+    return () => io.disconnect();
+  }, []);
+  if (hidden) return null;
+  return (
+    <div className="pv-pledge-bar">
+      <button type="button" className="pv-button block" onClick={() => document.getElementById("contribute")?.scrollIntoView({ block: "start" })}>
+        Back this campaign
+      </button>
+    </div>
   );
 }

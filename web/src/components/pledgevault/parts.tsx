@@ -15,11 +15,24 @@ import {
   timeLeft,
   type CampaignMeta,
 } from "@/lib/pledgevault/config";
+import { VaultArt } from "./art";
+import { CountAmount, Tilt } from "./motion";
 import { useVault, type CampaignStatus } from "./useVault";
 
 /* -------------------------------------------------------------------------- */
 /* Metadata hook                                                               */
 /* -------------------------------------------------------------------------- */
+
+/** Details shipped with the app for a deployed campaign, keyed by LOWERCASE vault address. */
+const SHIPPED_META: Record<string, Partial<CampaignMeta>> = {
+  "0x7968b802809de94f4718daad85729476f199bc4c": {
+    title: "Community Solar Workshop",
+    category: "Community",
+    description:
+      "Community Solar Workshop is a community-led initiative to equip a shared learning and workspace with solar energy tools and equipment. Contributions will support the purchase of solar panels, workshop tools, safety equipment and essential materials, helping community members learn practical solar installation skills and explore clean energy solutions together.",
+    image: "/pledgevault/community-solar-workshop.webp",
+  },
+};
 
 /**
  * Title, description, category and image for a vault. Starts with the default so the server
@@ -28,21 +41,39 @@ import { useVault, type CampaignStatus } from "./useVault";
 export function useCampaignMeta(vault: string | undefined): CampaignMeta {
   const [meta, setMeta] = useState<CampaignMeta>(DEFAULT_META);
   useEffect(() => {
-    if (vault) setMeta(getCampaignMeta(vault));
+    if (vault) setMeta({ ...getCampaignMeta(vault), ...SHIPPED_META[vault.toLowerCase()] });
   }, [vault]);
   return meta;
 }
 
 /** Only plain http(s) image URLs are used; anything else falls back to the gradient. */
+/** Where to hold a picture when a slot crops it, for covers whose subject is off centre. */
+const COVER_FOCUS: Record<string, string> = {
+  "/community-solar-workshop.webp": "32% 65%",
+};
+
 export function coverStyle(image: string | undefined): React.CSSProperties | undefined {
   if (!image) return undefined;
+  // A single leading slash is a file shipped with the app, in web/public.
+  const local = image.startsWith("/") && !image.startsWith("//");
   try {
-    const u = new URL(image);
+    const u = new URL(image, local ? "https://local.invalid" : undefined);
     if (u.protocol !== "https:" && u.protocol !== "http:") return undefined;
-    return { backgroundImage: `url(${JSON.stringify(u.href)})` };
+    const focus = Object.entries(COVER_FOCUS).find(([file]) => u.pathname.endsWith(file))?.[1];
+    return { backgroundImage: `url(${JSON.stringify(local ? image : u.href)})`, ...(focus && { backgroundPosition: focus }) };
   } catch {
     return undefined;
   }
+}
+
+/** The creator's cover image, or generated PledgeVault artwork when there is none. */
+export function Cover({ vault, image, className = "pv-card-cover" }: { vault: string; image?: string; className?: string }) {
+  const style = coverStyle(image);
+  return (
+    <div className={className}>
+      {style ? <div className="pv-cover-img" style={style} /> : <VaultArt seed={vault} className="pv-cover-img" />}
+    </div>
+  );
 }
 
 /* -------------------------------------------------------------------------- */
@@ -86,7 +117,9 @@ export function ProgressBar({
     <div className="pv-progress">
       <div className="pv-progress-row">
         <span>
-          <strong>{formatToken(raised, decimals)}</strong> <span className="pv-muted">{symbol} raised</span>
+          <strong>
+            <CountAmount amount={raised} decimals={decimals} />
+          </strong> <span className="pv-muted">{symbol} raised</span>
         </span>
         <span className="pv-muted">of {formatToken(target, decimals)}</span>
       </div>
@@ -135,8 +168,9 @@ export function CampaignCard({ vault }: { vault: Address }) {
   }
 
   return (
-    <Link href={`/pledgevault/campaign/${vault}`} className="pv-card">
-      <div className="pv-card-cover" style={coverStyle(meta.image)} />
+    <Tilt className="pv-card-tilt" max={4}>
+      <Link href={`/pledgevault/campaign/${vault}`} className="pv-card">
+      <Cover vault={vault} image={meta.image} />
       <div className="pv-card-body">
         <div className="pv-card-top">
           <span className="pv-category">{meta.category}</span>
@@ -150,10 +184,11 @@ export function CampaignCard({ vault }: { vault: Address }) {
         <ProgressBar raised={v.totalRaised} target={v.target} decimals={v.decimals} symbol={v.symbol} status={v.status} />
         <div className="pv-meta">
           <span>{v.ended ? `Ended ${formatDeadline(v.deadline)}` : timeLeft(v.deadline)}</span>
-          <span>Target {formatToken(v.target, v.decimals)}</span>
+          <span className="pv-view">View campaign →</span>
         </div>
       </div>
-    </Link>
+      </Link>
+    </Tilt>
   );
 }
 
@@ -165,15 +200,18 @@ export function CampaignCard({ vault }: { vault: Address }) {
 export function NotConfigured({ title = "No campaign is connected yet" }: { title?: string }) {
   return (
     <div className="pv-empty" role="status">
-      <h2>{title}</h2>
-      <p>
-        PledgeVault hasn&apos;t been deployed yet, or the app doesn&apos;t know its address. Once you deploy a vault, add its address to{" "}
-        <code>web/.env.local</code>, then restart the dev server:
-      </p>
-      <pre>NEXT_PUBLIC_PLEDGEVAULT_ADDRESS=0xYourDeployedVaultAddress</pre>
-      <p className="pv-fine">
-        You can also create a campaign from the <Link href="/pledgevault/create">Create campaign</Link> page, which deploys one from your wallet.
-      </p>
+      <h3>{title}</h3>
+      <p>No campaign is connected to this app yet. You can deploy one from your own wallet.</p>
+      <Link href="/pledgevault/create" className="pv-button">
+        Create a campaign
+      </Link>
+      <details className="pv-q">
+        <summary>Setting up this app?</summary>
+        <p>
+          Add a deployed vault address to <code>web/.env.local</code>, then restart the dev server:
+        </p>
+        <pre>NEXT_PUBLIC_PLEDGEVAULT_ADDRESS=0xYourDeployedVaultAddress</pre>
+      </details>
     </div>
   );
 }

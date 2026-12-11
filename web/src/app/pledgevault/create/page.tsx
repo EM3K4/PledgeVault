@@ -1,15 +1,17 @@
 "use client";
 
 import { addressUrl, erc20Abi, TUSD8_ADDRESS, txUrl } from "@aevum-kit/aevum";
+import { ConnectButton } from "@rainbow-me/rainbowkit";
 import Link from "next/link";
 import { useState } from "react";
 import type { Address, Hash, Hex } from "viem";
 import { useAccount, useConfig, useReadContract } from "wagmi";
 import { deployContract, waitForTransactionReceipt } from "wagmi/actions";
+import { Cover } from "@/components/pledgevault/parts";
 import { useNetwork } from "@/lib/network";
 import { pledgeVaultAbi } from "@/lib/pledgevault/abi";
 import bytecodeJson from "@/lib/pledgevault/bytecode.json";
-import { CATEGORIES, formatToken, parseTokenAmount, saveLocalCampaignMeta, shortAddress } from "@/lib/pledgevault/config";
+import { CATEGORIES, formatDeadline, formatToken, parseTokenAmount, saveLocalCampaignMeta, shortAddress, timeLeft } from "@/lib/pledgevault/config";
 import { explainVault } from "@/lib/pledgevault/errors";
 
 type Phase = "idle" | "signing" | "confirming" | "done" | "error";
@@ -36,6 +38,18 @@ function extractBytecode(input: unknown): Hex | undefined {
 
 const BYTECODE = extractBytecode(bytecodeJson);
 
+/** Tells the creator right away whether their cover link actually loads. */
+function ImageCheck({ url }: { url: string }) {
+  const [result, setResult] = useState<{ url: string; ok: boolean } | null>(null);
+  const state = result?.url === url ? (result.ok ? "ok" : "bad") : "wait";
+  return (
+    <span className={`pv-image-check ${state}`} role="status">
+      {state !== "bad" && <img src={url} alt="" onLoad={() => setResult({ url, ok: true })} onError={() => setResult({ url, ok: false })} />}
+      {state === "ok" ? "Image loaded" : state === "bad" ? "That link didn't load an image. Check it before you create." : "Checking the link…"}
+    </span>
+  );
+}
+
 /** Value for <input type="datetime-local"> in the browser's local time. */
 function toLocalInput(ms: number): string {
   const d = new Date(ms);
@@ -61,7 +75,7 @@ interface Errors {
 }
 
 export default function CreateCampaignPage() {
-  const { net } = useNetwork();
+  const { net, select } = useNetwork();
   const appChain = net.chain;
   const config = useConfig();
   const { address: account, isConnected, chainId } = useAccount();
@@ -110,7 +124,8 @@ export default function CreateCampaignPage() {
     if (img && !isHttpUrl(img)) errors.image = "Use a full image link that starts with https://";
 
     const target = parseTokenAmount(targetInput, decimals);
-    if (target === null) errors.target = `Enter a number with at most ${decimals} decimal places.`;
+    if (!targetInput.trim()) errors.target = "Enter a funding target.";
+    else if (target === null) errors.target = `Enter a number with at most ${decimals} decimal places.`;
     else if (target === 0n) errors.target = "The target must be more than zero.";
 
     let deadline: bigint | undefined;
@@ -133,7 +148,11 @@ export default function CreateCampaignPage() {
   async function onDeploy() {
     setTouched(true);
     setError(null);
-    if (hasErrors || target === undefined || deadline === undefined) return;
+    if (hasErrors || target === undefined || deadline === undefined) {
+      // Bring the first problem into view once the messages have rendered.
+      setTimeout(() => document.querySelector<HTMLElement>('.pv-form [aria-invalid="true"]')?.focus(), 0);
+      return;
+    }
     if (!account || !tokenAddress || !BYTECODE) return;
 
     setPhase("signing");
@@ -179,8 +198,6 @@ export default function CreateCampaignPage() {
   }
 
   const cta = (() => {
-    if (!isConnected) return "Connect a wallet to continue";
-    if (!onChain) return "Switch network to continue";
     if (phase === "signing") return "Confirm in your wallet…";
     if (phase === "confirming") return "Waiting for confirmation…";
     if (phase === "error") return "Try again";
@@ -191,17 +208,19 @@ export default function CreateCampaignPage() {
   /* ----------------------------- success screen ---------------------------- */
   if (phase === "done" && deployed) {
     return (
-      <main className="shell" style={{ maxWidth: 760 }}>
-        <div className="page-head">
+      <main className="pv-page pv-wrap pv-narrow">
+        <div className="pv-page-head pv-success">
           <div>
-            <p className="eyebrow">Campaign created</p>
-            <h1>Your campaign is live on {appChain.name}</h1>
-            <p className="lede">The deployment is confirmed on chain. The contract now holds contributions and enforces the success and refund rules.</p>
+            <span className="pv-success-mark" aria-hidden="true">✓</span>
+            <h1>
+              Your campaign is <em>live.</em>
+            </h1>
+            <p className="pv-sub" role="status">The deployment is confirmed on {appChain.name}. The contract now holds contributions and enforces the success and refund rules.</p>
           </div>
         </div>
 
-        <section className="card stack">
-          <dl className="kv">
+        <section className="pv-panel">
+          <dl className="pv-kv">
             <dt>Contract</dt>
             <dd>{net.hasExplorer ? <a href={addressUrl(deployed)} target="_blank" rel="noreferrer">{deployed}</a> : deployed}</dd>
             <dt>Target</dt>
@@ -219,9 +238,10 @@ export default function CreateCampaignPage() {
           <div className="pv-notice info">
             <strong>One more step so the Explore page shows this campaign</strong>
             <span>Add this line to <code>web/.env.local</code>, then restart the dev server (stop it and run <code>npm run dev</code> again):</span>
-            <pre className="mono" style={{ margin: "8px 0 0", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
+            <pre>
               NEXT_PUBLIC_PLEDGEVAULT_ADDRESS={deployed}
             </pre>
+            <span>Already have an address there? Add this one after a comma instead of replacing it.</span>
           </div>
 
           <div className="pv-notice warn">
@@ -229,14 +249,14 @@ export default function CreateCampaignPage() {
             <span>They are saved in this browser&apos;s storage. To keep them for everyone, add an entry for this address to <code>campaignMetadata</code> in <code>web/src/lib/pledgevault/config.ts</code>.</span>
           </div>
 
-          <div className="pv-actions">
-            <button type="button" className="btn secondary" onClick={copyEnvLine}>
+          <div className="pv-cta-row">
+            <button type="button" className="pv-button ghost" onClick={copyEnvLine}>
               {copied ? "Copied" : "Copy env line"}
             </button>
-            <Link className="btn" href={`/pledgevault/campaign/${deployed}`}>
+            <Link className="pv-button" href={`/pledgevault/campaign/${deployed}`}>
               View campaign
             </Link>
-            <Link className="btn ghost" href="/pledgevault">
+            <Link className="pv-link" href="/pledgevault">
               Back to Explore
             </Link>
           </div>
@@ -246,16 +266,18 @@ export default function CreateCampaignPage() {
   }
 
   /* --------------------------------- form ---------------------------------- */
+  const deploySteps = ["Sign in your wallet", "Confirm on chain", "Campaign live"];
+  const deployStep = phase === "signing" ? 0 : phase === "confirming" ? 1 : -1;
+
   return (
-    <main className="shell" style={{ maxWidth: 760 }}>
-      <div className="page-head">
-        <div>
-          <p className="eyebrow">PledgeVault</p>
-          <h1>Create a campaign</h1>
-          <p className="lede">
-            Set a target and a deadline. Supporters contribute tUSD8 and the contract holds it. If you reach the target, you claim the funds after the deadline. If not, supporters get refunds.
-          </p>
-        </div>
+    <main className="pv-page pv-wrap">
+      <div className="pv-page-head">
+        <h1>
+          Start your <em>campaign.</em>
+        </h1>
+        <p className="pv-sub">
+          Set a target and a deadline. Supporters contribute tUSD8 and the contract holds it. If you reach the target, you claim the funds after the deadline. If not, supporters get refunds.
+        </p>
       </div>
 
       {!tokenAddress && (
@@ -271,7 +293,23 @@ export default function CreateCampaignPage() {
         </div>
       )}
 
-      <section className="card">
+      <ol className="pv-guide" aria-label="Steps">
+        {[
+          ["pv-step-story", "Tell your story", !errors.title && !errors.description && !errors.image],
+          ["pv-step-goal", "Set goal and deadline", !errors.target && !errors.deadline],
+          ["pv-step-review", "Review and create", false],
+        ].map(([id, label, done], i) => (
+          <li key={String(id)} className={done ? "done" : ""}>
+            <button type="button" onClick={() => document.getElementById(String(id))?.scrollIntoView({ block: "start" })}>
+              <span aria-hidden="true">{done ? "✓" : i + 1}</span>
+              {label}
+              {done && <i className="pv-sr"> (complete)</i>}
+            </button>
+          </li>
+        ))}
+      </ol>
+
+      <div className="pv-create">
         <form
           className="pv-form"
           noValidate
@@ -280,6 +318,8 @@ export default function CreateCampaignPage() {
             void onDeploy();
           }}
         >
+          <fieldset className="pv-panel" id="pv-step-story">
+            <legend>Your story</legend>
           <div className="pv-field">
             <label className="pv-label" htmlFor="pv-title">Title</label>
             <input
@@ -301,27 +341,51 @@ export default function CreateCampaignPage() {
             {show("description") && <span className="pv-field-error">{show("description")}</span>}
           </div>
 
-          <div className="pv-form-row">
-            <div className="pv-field">
-              <label className="pv-label" htmlFor="pv-category">Category</label>
-              <select id="pv-category" className="pv-select" value={category} disabled={busy} onChange={(e) => setCategory(e.target.value)}>
-                {CATEGORIES.map((c) => (
-                  <option key={c} value={c}>{c}</option>
-                ))}
-              </select>
-            </div>
+          <div className="pv-field">
+            <label className="pv-label" htmlFor="pv-category">Category</label>
+            <select id="pv-category" className="pv-select" value={category} disabled={busy} onChange={(e) => setCategory(e.target.value)}>
+              {CATEGORIES.map((c) => (
+                <option key={c} value={c}>{c}</option>
+              ))}
+            </select>
+          </div>
 
-            <div className="pv-field">
-              <label className="pv-label" htmlFor="pv-target">Funding target</label>
-              <div className="pv-input-wrap">
-                <input
-                  id="pv-target" className="pv-input" inputMode="decimal" value={targetInput} disabled={busy}
-                  placeholder="1000"
-                  aria-invalid={Boolean(show("target"))} onChange={(e) => setTargetInput(e.target.value)}
-                />
-                <span className="pv-suffix">tUSD8</span>
-              </div>
-              {show("target") && <span className="pv-field-error">{show("target")}</span>}
+          <div className="pv-field">
+            <label className="pv-label" htmlFor="pv-image">Cover image link <span className="pv-muted">(optional)</span></label>
+            <input
+              id="pv-image" className="pv-input" value={image} disabled={busy}
+              placeholder="https://example.com/cover.jpg"
+              aria-invalid={Boolean(show("image"))} onChange={(e) => setImage(e.target.value)}
+            />
+            {show("image") && <span className="pv-field-error">{show("image")}</span>}
+            {image.trim() && isHttpUrl(image.trim()) ? (
+              <ImageCheck url={image.trim()} />
+            ) : (
+              <span className="pv-hint">Paste a link to a picture already online. Without one, your campaign gets PledgeVault artwork.</span>
+            )}
+          </div>
+
+          </fieldset>
+
+          <fieldset className="pv-panel" id="pv-step-goal">
+            <legend>Goal and deadline</legend>
+          <div className="pv-field">
+            <label className="pv-label" htmlFor="pv-target">Funding target</label>
+            <div className="pv-input-wrap">
+              <input
+                id="pv-target" className="pv-input" inputMode="decimal" value={targetInput} disabled={busy}
+                placeholder="1000"
+                aria-invalid={Boolean(show("target"))} onChange={(e) => setTargetInput(e.target.value)}
+              />
+              <span className="pv-suffix">tUSD8</span>
+            </div>
+            {show("target") && <span className="pv-field-error">{show("target")}</span>}
+            <div className="pv-actions">
+              {["500", "1000", "5000"].map((q) => (
+                <button key={q} type="button" className="pv-pill" disabled={busy} aria-pressed={targetInput === q} onClick={() => setTargetInput(q)}>
+                  {Number(q).toLocaleString("en-US")}
+                </button>
+              ))}
             </div>
           </div>
 
@@ -334,56 +398,104 @@ export default function CreateCampaignPage() {
             />
             <div className="pv-actions">
               {[7, 14, 30].map((d) => (
-                <button key={d} type="button" className="btn ghost small" disabled={busy} onClick={() => setDeadlineInDays(d)}>
+                <button key={d} type="button" className="pv-pill" disabled={busy} onClick={() => setDeadlineInDays(d)}>
                   {d} days
                 </button>
               ))}
             </div>
             <span className="pv-hint">Uses your local time. Contributions close at the deadline, and the creator can claim or supporters can refund after it. It can&apos;t be changed later.</span>
+            {deadline !== undefined && (
+              <span className="pv-when" role="status">
+                Closes {formatDeadline(deadline)} · {timeLeft(deadline)}
+              </span>
+            )}
             {show("deadline") && <span className="pv-field-error">{show("deadline")}</span>}
           </div>
+          </fieldset>
 
-          <div className="pv-field">
-            <label className="pv-label" htmlFor="pv-image">Cover image link <span className="pv-muted">(optional)</span></label>
-            <input
-              id="pv-image" className="pv-input" value={image} disabled={busy}
-              placeholder="https://example.com/cover.jpg"
-              aria-invalid={Boolean(show("image"))} onChange={(e) => setImage(e.target.value)}
-            />
-            {show("image") && <span className="pv-field-error">{show("image")}</span>}
-          </div>
+          <section className="pv-panel pv-dark" id="pv-step-review" aria-label="Review and create">
+            <h2>Review and create</h2>
+            <dl className="pv-kv">
+              <dt>Creator</dt>
+              <dd>{account ?? "Connect a wallet"}</dd>
+              <dt>Token</dt>
+              <dd>{tokenAddress ?? "—"}</dd>
+              <dt>Network</dt>
+              <dd>
+                {appChain.name} ({appChain.id})
+              </dd>
+            </dl>
 
-          <dl className="kv" style={{ fontSize: 13 }}>
-            <dt>Creator</dt>
-            <dd>{account ?? "Connect a wallet"}</dd>
-            <dt>Token</dt>
-            <dd>{tokenAddress ?? "—"}</dd>
-            <dt>Network</dt>
-            <dd>{appChain.name} ({appChain.id})</dd>
-          </dl>
+            {error && (
+              <div className="pv-notice bad" role="alert">
+                <strong>The campaign wasn&apos;t created</strong>
+                <span>{error}</span>
+              </div>
+            )}
 
-          {error && (
-            <div className="pv-notice bad" role="alert">
-              <strong>The campaign wasn&apos;t created</strong>
-              <span>{error}</span>
-            </div>
-          )}
+            {deployStep >= 0 && (
+              <ol className="pv-deploy" aria-label="Deployment progress">
+                {deploySteps.map((label, i) => (
+                  <li key={label} className={i < deployStep ? "done" : i === deployStep ? "now" : ""} aria-current={i === deployStep ? "step" : undefined}>
+                    {label}
+                  </li>
+                ))}
+              </ol>
+            )}
 
-          {phase === "confirming" && txHash && (
-            <div className="pv-notice info" role="status">
-              <strong>Transaction sent, waiting for confirmation</strong>
-              <span>
-                {net.hasExplorer ? <a href={txUrl(txHash)} target="_blank" rel="noreferrer">{shortAddress(txHash)}</a> : shortAddress(txHash)}. Nothing is created until it confirms. Keep this page open.
-              </span>
-            </div>
-          )}
+            {phase === "confirming" && txHash && (
+              <div className="pv-notice info" role="status">
+                <strong>Transaction sent, waiting for confirmation</strong>
+                <span>
+                  {net.hasExplorer ? <a href={txUrl(txHash)} target="_blank" rel="noreferrer">{shortAddress(txHash)}</a> : shortAddress(txHash)}. Nothing is created until it confirms. Keep this page open.
+                </span>
+              </div>
+            )}
 
-          <button type="submit" className="btn big block" disabled={ctaDisabled}>
-            {cta}
-          </button>
-          <p className="fine">Deploying costs a small amount of tQDAY for gas. The target and deadline are fixed once the campaign is created.</p>
+            {touched && hasErrors && (
+              <p className="pv-field-error" role="alert">
+                Check the highlighted fields above.
+              </p>
+            )}
+
+            {!isConnected ? (
+              <div className="pv-connect">
+                <ConnectButton label="Connect wallet to continue" />
+              </div>
+            ) : !onChain ? (
+              <button type="button" className="pv-button block" onClick={() => select(net.key)}>
+                Switch to {appChain.name}
+              </button>
+            ) : (
+              <button type="submit" className="pv-button block" disabled={ctaDisabled}>
+                {busy && <span className="pv-spin" aria-hidden="true" />}
+                {cta}
+              </button>
+            )}
+            <p className="pv-fine">Deploying costs a small amount of tQDAY for gas. The target and deadline are fixed once the campaign is created.</p>
+          </section>
         </form>
-      </section>
+
+        <aside className="pv-preview" aria-label="Preview">
+          <p className="pv-category">Preview</p>
+          <div className="pv-card">
+            <Cover vault={account ?? "preview"} image={image.trim() || undefined} />
+            <div className="pv-card-body">
+              <span className="pv-category">{category}</span>
+              <h3>{title.trim() || "Your campaign title"}</h3>
+              <p className="pv-desc">{description.trim() || "Your description appears here."}</p>
+              <div className="pv-meta">
+                <span>Target {target !== undefined && target > 0n ? `${formatToken(target, decimals)} tUSD8` : "not set"}</span>
+                <span>{deadline !== undefined ? `Ends ${formatDeadline(deadline)}` : "No deadline yet"}</span>
+              </div>
+            </div>
+          </div>
+          <div className="pv-notice">
+            <strong>What goes on-chain</strong>
+            <span>Your address, the token, target and deadline. Title, description, category and image are saved in this browser until you add them to the app&apos;s config.</span>
+          </div>
+        </aside>
+      </div>
     </main>
   );
 }
