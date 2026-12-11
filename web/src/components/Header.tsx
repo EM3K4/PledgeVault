@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useAccount } from "wagmi";
 import { networks, repoUrl } from "@/lib/env";
 import { GitHubIcon } from "./Icons";
+import { VaultHeader } from "./pledgevault/VaultHeader";
 import { useNetwork } from "@/lib/network";
 
 const links = [
@@ -21,51 +22,58 @@ export function Header() {
   const { net, select, switchingTo, switchError } = useNetwork();
   const wrongNetwork = isConnected && chainId !== net.chain.id && !switchingTo;
 
+  const networkSwitch =
+    networks.length > 1 ? (
+      <div className="net-switch" role="radiogroup" aria-label="Network">
+        {networks.map((n) => (
+          <button
+            key={n.key}
+            type="button"
+            role="radio"
+            aria-checked={n.key === net.key}
+            disabled={Boolean(switchingTo)}
+            title={`${n.chain.name} · chain ${n.chain.id}`}
+            onClick={() => select(n.key)}
+          >
+            <span className={`net-dot ${n.key}`} aria-hidden="true" />
+            {n.label}
+          </button>
+        ))}
+      </div>
+    ) : null;
+
   return (
     <>
-      <header className="topbar">
-        <div className="shell">
-          <Link href="/" className="brand">
-            <span className="brand-mark" aria-hidden="true" />
-            <span className="brand-name">Aevum Starter Kit</span>
-          </Link>
-          <nav className="nav" aria-label="Main">
-            {links.map((l) => {
-              const active = l.href === "/" ? pathname === "/" : pathname.startsWith(l.href);
-              return (
-                <Link key={l.href} href={l.href} aria-current={active ? "page" : undefined}>
-                  {l.label}
-                </Link>
-              );
-            })}
-          </nav>
-          <div className="topbar-end">
-            <a className="gh-link" href={repoUrl} target="_blank" rel="noreferrer" title="Source code on GitHub">
-              <GitHubIcon />
-              <span>GitHub</span>
-            </a>
-            {networks.length > 1 && (
-              <div className="net-switch" role="radiogroup" aria-label="Network">
-                {networks.map((n) => (
-                  <button
-                    key={n.key}
-                    type="button"
-                    role="radio"
-                    aria-checked={n.key === net.key}
-                    disabled={Boolean(switchingTo)}
-                    title={`${n.chain.name} · chain ${n.chain.id}`}
-                    onClick={() => select(n.key)}
-                  >
-                    <span className={`net-dot ${n.key}`} aria-hidden="true" />
-                    {n.label}
-                  </button>
-                ))}
-              </div>
-            )}
-            <ConnectButton chainStatus="icon" showBalance={false} accountStatus="address" />
+      {pathname.startsWith("/pledgevault") ? (
+        <VaultHeader networkSwitch={networkSwitch} />
+      ) : (
+        <header className="topbar">
+          <div className="shell">
+            <Link href="/" className="brand">
+              <span className="brand-mark" aria-hidden="true" />
+              <span className="brand-name">Aevum Starter Kit</span>
+            </Link>
+            <nav className="nav" aria-label="Main">
+              {links.map((l) => {
+                const active = l.href === "/" ? pathname === "/" : pathname.startsWith(l.href);
+                return (
+                  <Link key={l.href} href={l.href} aria-current={active ? "page" : undefined}>
+                    {l.label}
+                  </Link>
+                );
+              })}
+            </nav>
+            <div className="topbar-end">
+              <a className="gh-link" href={repoUrl} target="_blank" rel="noreferrer" title="Source code on GitHub">
+                <GitHubIcon />
+                <span>GitHub</span>
+              </a>
+              {networkSwitch}
+              <ConnectButton chainStatus="icon" showBalance={false} accountStatus="address" />
+            </div>
           </div>
-        </div>
-      </header>
+        </header>
+      )}
       {switchingTo && (
         <div className="banner info" role="status">
           <div className="shell">
