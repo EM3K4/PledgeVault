@@ -15,7 +15,7 @@ const FACTS = [
 
 const QUESTIONS = [
   ["Does meeting the goal guarantee the project gets delivered?", "No. The contract controls who can move the pledged tokens. It cannot check what a creator does after claiming, so back people and plans you trust."],
-  ["Are there staged milestone payouts?", "No. Each campaign has one milestone: its funding goal. The creator claims the full amount once, after the deadline."],
+  ["Are there staged milestone payouts?", "No. Each campaign has one funding goal and one deadline. The creator claims the full amount once, after the deadline."],
   ["What is stored on-chain?", "The creator’s address, token, goal, deadline, pledges, claims and refunds. Titles, descriptions and cover images are display details kept by the app, not by the contract."],
   ["What does it cost?", "The PledgeVault contract takes no fee from pledges. Each transaction needs a little tQDAY for network gas."],
   ["Is this real money?", "No. This is a testnet project using test tokens. Do not treat it as an audited financial service."],

@@ -52,7 +52,7 @@ export function Hero() {
       <div className="pv-hero">
         <div className="pv-hero-copy">
           <p className="pv-chip">
-            <i className="pv-dot red pulse" /> Milestone-based crowdfunding on {net.chain.name}
+            <i className="pv-dot red pulse" /> Goal-based crowdfunding on {net.chain.name}
           </p>
           <h1 aria-label="Back bold ideas. Funds unlock only at the goal.">
             {HEADLINE.map((w, i) => (

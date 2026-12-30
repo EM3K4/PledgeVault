@@ -9,7 +9,7 @@ const display = Lora({ subsets: ["latin"], style: ["normal", "italic"], variable
 
 export const metadata: Metadata = {
   title: { default: "PledgeVault", template: "%s · PledgeVault" },
-  description: "Milestone crowdfunding on QDay Aevum testnet. A smart contract holds pledges and enforces claims and refunds.",
+  description: "Goal-based crowdfunding on QDay Aevum testnet. A smart contract holds pledges and enforces claims and refunds.",
 };
 
 export default function PledgeVaultLayout({ children }: { children: ReactNode }) {
